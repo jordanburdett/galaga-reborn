@@ -65,6 +65,17 @@ function App() {
         setScore(0)
         setLives(3)
         setWave(1)
+        // Restart the HUD polling interval so it doesn't freeze on the
+        // second play-through with stale values from the previous game.
+        if (hudIntervalRef.current) clearInterval(hudIntervalRef.current)
+        hudIntervalRef.current = setInterval(() => {
+          const eng = engineRef.current
+          if (eng) {
+            setScore(eng.state.score)
+            setLives(eng.state.lives)
+            setWave(eng.state.wave)
+          }
+        }, 100)
       }, 0)
     }
   }, [mode])

@@ -225,12 +225,15 @@ export function updateEnemyDive(
 
   if (enemy.diveState === DiveState.PEELING) {
     enemy.diveT += 1 / PEEL_FRAMES
+    // Capture peel fraction BEFORE the transition check so the position
+    // update always uses the incremented value, not the reset-to-zero value.
+    // Without this the enemy snaps back to diveStartX/Y for one frame.
+    const peel = Math.min(1, enemy.diveT)
     if (enemy.diveT >= 1) {
       enemy.diveT = 0
       enemy.diveState = DiveState.DIVING
     }
     // During peel: move slightly above current position and to the side
-    const peel = enemy.diveT
     const side = enemy.col < FORMATION_COLS / 2 ? -1 : 1
     enemy.x = enemy.diveStartX + side * peel * 40
     enemy.y = enemy.diveStartY - peel * 30

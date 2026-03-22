@@ -431,6 +431,8 @@ export class GameEngine {
     let livingCount = 0
     let allIn = true
     const { diveProbability } = waveDifficulty(this.state.wave)
+    // Cache before the loop to avoid O(n²) re-filtering on every enemy iteration.
+    const activeBulletCount = this.state.enemyBullets.filter(b => b.active).length
 
     for (const enemy of this.state.enemies) {
       if (!enemy.alive) continue
@@ -490,7 +492,7 @@ export class GameEngine {
       // Enemy shooting (only when in formation and all entered)
       if (
         this.state.allEnemiesEntered &&
-        this.state.enemyBullets.filter(b => b.active).length < ENEMY_BULLET_MAX &&
+        activeBulletCount < ENEMY_BULLET_MAX &&
         this.frameCount % 90 === (enemy.id % 90) &&
         Math.random() < 0.15
       ) {
