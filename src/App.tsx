@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from 'react'
 import { GameScreen, GameMode } from './game/types.ts'
+import type { GameEngine } from './game/GameEngine.ts'
 import { GameCanvas } from './components/GameCanvas.tsx'
 import { ModeSelector } from './components/ModeSelector.tsx'
 import { HUD } from './components/HUD.tsx'
@@ -12,9 +13,13 @@ function App() {
   const [lives, setLives] = useState(3)
   const [wave, setWave] = useState(1)
 
-  // Expose score/lives/wave update to the engine via a ref callback
+  // Store the live engine instance so the polling interval can read from it
   const hudIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const engineContainerRef = useRef<{ engine?: { state: { score: number; lives: number; wave: number } } | null }>({})
+  const engineRef = useRef<GameEngine | null>(null)
+
+  const handleEngineReady = useCallback((engine: GameEngine) => {
+    engineRef.current = engine
+  }, [])
 
   const handleModeSelect = useCallback((selectedMode: GameMode) => {
     setMode(selectedMode)
@@ -26,7 +31,7 @@ function App() {
     // Poll engine state for HUD updates
     if (hudIntervalRef.current) clearInterval(hudIntervalRef.current)
     hudIntervalRef.current = setInterval(() => {
-      const eng = engineContainerRef.current?.engine
+      const eng = engineRef.current
       if (eng) {
         setScore(eng.state.score)
         setLives(eng.state.lives)
@@ -53,12 +58,9 @@ function App() {
       )}
 
       {screen === GameScreen.PLAYING && mode !== null && (
-        <div className="game-wrapper" ref={(el) => {
-          // Nothing needed here — HUD polling is via interval
-          void el
-        }}>
+        <div className="game-wrapper">
           <div className="canvas-container">
-            <GameCanvas mode={mode} onGameEnd={handleGameEnd} />
+            <GameCanvas mode={mode} onGameEnd={handleGameEnd} onEngineReady={handleEngineReady} />
             <HUD score={score} lives={lives} wave={wave} />
           </div>
         </div>

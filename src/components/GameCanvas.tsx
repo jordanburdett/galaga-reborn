@@ -6,9 +6,10 @@ import { CANVAS_W, CANVAS_H } from '../game/constants.ts'
 interface GameCanvasProps {
   mode: GameMode
   onGameEnd?: (score: number) => void
+  onEngineReady?: (engine: GameEngine) => void
 }
 
-export function GameCanvas({ mode, onGameEnd }: GameCanvasProps) {
+export function GameCanvas({ mode, onGameEnd, onEngineReady }: GameCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const engineRef = useRef<GameEngine | null>(null)
 
@@ -20,12 +21,13 @@ export function GameCanvas({ mode, onGameEnd }: GameCanvasProps) {
     engineRef.current = engine
     engine.startGame(mode)
     engine.start()
+    onEngineReady?.(engine)
 
     return () => {
       engine.destroy()
       engineRef.current = null
     }
-  }, [mode, onGameEnd])
+  }, [mode, onGameEnd, onEngineReady])
 
   return (
     <canvas

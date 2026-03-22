@@ -1,4 +1,4 @@
-import { GameScreen, GameMode, Direction } from './types.ts'
+import { GameScreen, GameMode, Direction, EnemyType } from './types.ts'
 import type { GameState } from './types.ts'
 import {
   CANVAS_W,
@@ -200,25 +200,28 @@ export class GameEngine {
     }
   }
 
-  private addScore(type: string): void {
+  private addScore(type: EnemyType): void {
     switch (type) {
-      case 'bee': this.state.score += 50; break
-      case 'butterfly': this.state.score += 80; break
-      case 'boss': this.state.score += 150; break
+      case EnemyType.BEE: this.state.score += 50; break
+      case EnemyType.BUTTERFLY: this.state.score += 80; break
+      case EnemyType.BOSS: this.state.score += 150; break
       default: this.state.score += 10
     }
   }
 
   private updateEnemies(): void {
+    let livingCount = 0
     let allIn = true
     for (const enemy of this.state.enemies) {
       if (!enemy.alive) continue
+      livingCount++
       if (!enemy.entryComplete) {
         updateEnemyEntry(enemy, this.frameCount)
         if (!enemy.entryComplete) allIn = false
       }
     }
-    this.state.allEnemiesEntered = allIn
+    // Only mark all-entered when at least one enemy is alive and all living ones have completed entry
+    this.state.allEnemiesEntered = livingCount > 0 && allIn
   }
 
   private updateFormation(): void {
@@ -230,7 +233,7 @@ export class GameEngine {
 
   // ---- RENDER ----
 
-  render(): void {
+  private render(): void {
     const { ctx, canvas } = this
     ctx.clearRect(0, 0, canvas.width, canvas.height)
 

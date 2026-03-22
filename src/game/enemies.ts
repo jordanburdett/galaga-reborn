@@ -73,7 +73,7 @@ function getEntryPath(row: number, col: number): [Vec2, Vec2, Vec2, Vec2] {
 
 /**
  * Build the initial enemy roster for wave 1.
- * Row layout (top to bottom): row 0 = BOSS (2), rows 1-2 = BUTTERFLY, rows 3-4 = BEE
+ * Row layout (top to bottom): row 0 = BOSS (1 row), rows 1-2 = BUTTERFLY, rows 3-4 = BEE
  */
 export function createEnemies(): Enemy[] {
   const enemies: Enemy[] = []
