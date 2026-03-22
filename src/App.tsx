@@ -1,120 +1,81 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
+import { useState, useCallback, useRef } from 'react'
+import { GameScreen, GameMode } from './game/types.ts'
+import { GameCanvas } from './components/GameCanvas.tsx'
+import { ModeSelector } from './components/ModeSelector.tsx'
+import { HUD } from './components/HUD.tsx'
 import './App.css'
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [screen, setScreen] = useState<GameScreen>(GameScreen.MODE_SELECT)
+  const [mode, setMode] = useState<GameMode | null>(null)
+  const [score, setScore] = useState(0)
+  const [lives, setLives] = useState(3)
+  const [wave, setWave] = useState(1)
+
+  // Expose score/lives/wave update to the engine via a ref callback
+  const hudIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const engineContainerRef = useRef<{ engine?: { state: { score: number; lives: number; wave: number } } | null }>({})
+
+  const handleModeSelect = useCallback((selectedMode: GameMode) => {
+    setMode(selectedMode)
+    setScreen(GameScreen.PLAYING)
+    setScore(0)
+    setLives(3)
+    setWave(1)
+
+    // Poll engine state for HUD updates
+    if (hudIntervalRef.current) clearInterval(hudIntervalRef.current)
+    hudIntervalRef.current = setInterval(() => {
+      const eng = engineContainerRef.current?.engine
+      if (eng) {
+        setScore(eng.state.score)
+        setLives(eng.state.lives)
+        setWave(eng.state.wave)
+      }
+    }, 100)
+  }, [])
+
+  const handleGameEnd = useCallback((finalScore: number) => {
+    if (hudIntervalRef.current) clearInterval(hudIntervalRef.current)
+    setScore(finalScore)
+    setScreen(GameScreen.GAME_OVER)
+  }, [])
+
+  const handleRestart = useCallback(() => {
+    setScreen(GameScreen.MODE_SELECT)
+    setMode(null)
+  }, [])
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="app" aria-label="Galaga Reborn">
+      {screen === GameScreen.MODE_SELECT && (
+        <ModeSelector onSelect={handleModeSelect} />
+      )}
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      {screen === GameScreen.PLAYING && mode !== null && (
+        <div className="game-wrapper" ref={(el) => {
+          // Nothing needed here — HUD polling is via interval
+          void el
+        }}>
+          <div className="canvas-container">
+            <GameCanvas mode={mode} onGameEnd={handleGameEnd} />
+            <HUD score={score} lives={lives} wave={wave} />
+          </div>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      )}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      {screen === GameScreen.GAME_OVER && (
+        <div className="game-over" role="dialog" aria-label="Game Over" aria-modal="true">
+          <div className="game-over__inner">
+            <h1 className="game-over__title">GAME OVER</h1>
+            <p className="game-over__score">SCORE: {String(score).padStart(6, '0')}</p>
+            <button className="game-over__btn" onClick={handleRestart}>
+              PLAY AGAIN
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
 
