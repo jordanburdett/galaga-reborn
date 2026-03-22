@@ -1,4 +1,4 @@
-import { GameScreen, GameMode, Direction, EnemyType, DiveState } from './types.ts'
+import { GameScreen, GameMode, EnemyType, DiveState } from './types.ts'
 import type { GameState, TractorBeam } from './types.ts'
 import {
   CANVAS_W,
@@ -50,6 +50,10 @@ import {
   getEnemyWorldX,
 } from './enemies.ts'
 import type { Star } from './types.ts'
+import type { AudioEngine } from './audio.ts'
+
+// Maximum waves for daily challenge mode
+export const DAILY_MAX_WAVES = 20
 
 // ---- Pure utility functions (exported for testing) ----
 
@@ -125,8 +129,8 @@ export class GameEngine {
   private accumulator = 0
   private frameCount = 0
 
-  // Callback for game over
-  onGameEnd: ((score: number) => void) | null = null
+  // Callback for game over. Second arg: wave player died on (null = completed all waves)
+  onGameEnd: ((score: number, diedOnWave: number | null) => void) | null = null
 
   // Mutable game state (useRef pattern — not React state)
   state: GameState
@@ -134,9 +138,14 @@ export class GameEngine {
   // Star field (kept separate for easy testing access)
   stars: Star[]
 
+  // Audio engine (optional — injected from outside)
+  audio: AudioEngine | null = null
+
   // Input state
   private keysDown = new Set<string>()
   private shootPressed = false
+  // Touch-injected movement delta (pixels, applied once per frame)
+  private touchDeltaX = 0
 
   // Bound event handlers (stored for cleanup)
   private handleKeyDown: (e: KeyboardEvent) => void
@@ -234,6 +243,21 @@ export class GameEngine {
     this.stars = createStarField()
   }
 
+  /**
+   * Inject a touch movement delta (called from TouchControls).
+   * Accumulated into the next update tick.
+   */
+  applyTouchDelta(dx: number): void {
+    this.touchDeltaX += dx
+  }
+
+  /**
+   * Trigger a fire from touch input.
+   */
+  touchFire(): void {
+    this.shootPressed = true
+  }
+
   destroy(): void {
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId)
@@ -305,21 +329,20 @@ export class GameEngine {
 
   private updatePlayer(): void {
     const { player } = this.state
-    let direction: Direction = Direction.NONE
+    const minX = player.isDual ? PLAYER_W / 2 + DUAL_SHIP_OFFSET : PLAYER_W / 2
+    const maxX = player.isDual ? CANVAS_W - PLAYER_W / 2 - DUAL_SHIP_OFFSET : CANVAS_W - PLAYER_W / 2
 
-    if (this.keysDown.has('ArrowLeft')) direction = Direction.LEFT
-    else if (this.keysDown.has('ArrowRight')) direction = Direction.RIGHT
-
-    if (direction === Direction.LEFT) {
-      const minX = player.isDual
-        ? PLAYER_W / 2 + DUAL_SHIP_OFFSET
-        : PLAYER_W / 2
+    // Keyboard input
+    if (this.keysDown.has('ArrowLeft')) {
       player.x = Math.max(minX, player.x - PLAYER_SPEED)
-    } else if (direction === Direction.RIGHT) {
-      const maxX = player.isDual
-        ? CANVAS_W - PLAYER_W / 2 - DUAL_SHIP_OFFSET
-        : CANVAS_W - PLAYER_W / 2
+    } else if (this.keysDown.has('ArrowRight')) {
       player.x = Math.min(maxX, player.x + PLAYER_SPEED)
+    }
+
+    // Touch drag delta (accumulated from TouchControls)
+    if (this.touchDeltaX !== 0) {
+      player.x = Math.max(minX, Math.min(maxX, player.x + this.touchDeltaX))
+      this.touchDeltaX = 0
     }
 
     // Decrement invincibility
@@ -335,6 +358,7 @@ export class GameEngine {
           y: player.y - PLAYER_H / 2,
           active: true,
         }
+        this.audio?.playShoot()
       }
       if (player.isDual && !this.state.bullet2.active) {
         this.state.bullet2 = {
@@ -382,6 +406,7 @@ export class GameEngine {
 
         // Spawn particles and score popup
         this.spawnParticles(ex, ey)
+        this.audio?.playExplosion()
 
         // If boss had a captive, free the captive ship
         if (isBossWithCaptive) {
@@ -477,6 +502,7 @@ export class GameEngine {
               life: TRACTOR_BEAM_FRAMES,
             }
             enemy.tractorBeamUsed = true
+            this.audio?.playTractorBeamStart()
             this.state.lastWaveDiveCount++
             this.state.challengeBonusActive = false
             startDive(enemy, this.state.player.x, this.state.player.y, this.state.formationOffsetX)
@@ -595,6 +621,7 @@ export class GameEngine {
     }
 
     if (beam.life <= 0) {
+      this.audio?.stopTractorBeam()
       this.state.tractorBeam = null
     }
   }
@@ -607,10 +634,12 @@ export class GameEngine {
       player.isDual = false
       player.invincibleFrames = INVINCIBILITY_FRAMES
       this.spawnParticles(player.x, player.y)
+      this.audio?.playExplosion()
       return
     }
 
     this.spawnParticles(player.x, player.y)
+    this.audio?.playPlayerDeath()
     this.state.lives--
 
     if (this.state.lives <= 0) {
@@ -631,7 +660,19 @@ export class GameEngine {
     this.saveHighScore(this.state.score)
     this.state.screen = GameScreen.GAME_OVER
     if (this.onGameEnd) {
-      this.onGameEnd(this.state.score)
+      this.onGameEnd(this.state.score, this.state.wave)
+    }
+  }
+
+  /**
+   * Called from daily mode when all 20 waves complete without game over.
+   */
+  private dailyComplete(): void {
+    this.saveHighScore(this.state.score)
+    this.state.screen = GameScreen.GAME_OVER
+    if (this.onGameEnd) {
+      // null diedOnWave = survived all waves
+      this.onGameEnd(this.state.score, null)
     }
   }
 
@@ -644,11 +685,18 @@ export class GameEngine {
         this.state.score += SCORE_CHALLENGE_BONUS
         this.spawnScorePopup(CANVAS_W / 2, CANVAS_H / 2, `CHALLENGE BONUS +${SCORE_CHALLENGE_BONUS}`)
       }
+      this.audio?.playWaveClear()
       this.state.waveClearPause = WAVE_CLEAR_PAUSE
     }
   }
 
   private startNextWave(): void {
+    // In daily mode, end game when all 20 waves are cleared
+    if (this.state.mode === GameMode.DAILY && this.state.wave >= DAILY_MAX_WAVES) {
+      this.dailyComplete()
+      return
+    }
+
     this.state.wave++
     this.state.enemies = createEnemies()
     this.frameCount = 0

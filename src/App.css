@@ -254,10 +254,219 @@
   box-shadow: 0 0 20px rgba(136, 136, 136, 0.4);
 }
 
+/* ---- Mute Button ---- */
+.mute-btn {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  background: rgba(0, 0, 16, 0.7);
+  border: 1px solid #444;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 18px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+  z-index: 10;
+  pointer-events: auto;
+}
+
+.mute-btn:hover,
+.mute-btn:focus-visible {
+  background: rgba(0, 0, 32, 0.9);
+  border-color: #888;
+  outline: none;
+}
+
+/* ---- Touch Controls ---- */
+.touch-controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.touch-controls__drag-area {
+  position: absolute;
+  inset: 0;
+  bottom: 80px;  /* leave room below for fire button */
+  pointer-events: auto;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+
+.touch-controls__fire-btn {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  min-width: 72px;
+  min-height: 72px;
+  background: rgba(0, 255, 255, 0.18);
+  border: 2px solid #00FFFF;
+  border-radius: 50%;
+  color: #00FFFF;
+  font-family: 'Press Start 2P', 'Courier New', monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+
+.touch-controls__fire-btn:active {
+  background: rgba(0, 255, 255, 0.35);
+}
+
+/* ---- Daily Result Card ---- */
+.daily-result {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 100dvh;
+  background: #000010;
+}
+
+.daily-result__inner {
+  text-align: center;
+  padding: 32px 20px;
+  max-width: 480px;
+  width: 100%;
+}
+
+.daily-result__title {
+  font-family: 'Press Start 2P', 'Courier New', monospace;
+  font-size: clamp(1.4rem, 5vw, 2.2rem);
+  color: #FFD700;
+  letter-spacing: 0.1em;
+  text-shadow: 0 0 20px #FFD700, 0 0 40px #AA7700;
+  margin: 0 0 8px;
+}
+
+.daily-result__date {
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 0.85rem;
+  color: #888;
+  letter-spacing: 0.1em;
+  margin: 0 0 28px;
+}
+
+.daily-result__stats {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  margin-bottom: 28px;
+}
+
+.daily-result__stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.daily-result__stat-label {
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 0.7rem;
+  color: #888;
+  letter-spacing: 0.2em;
+}
+
+.daily-result__stat-value {
+  font-family: 'Press Start 2P', 'Courier New', monospace;
+  font-size: clamp(1rem, 4vw, 1.4rem);
+  color: #FFD700;
+  letter-spacing: 0.05em;
+  text-shadow: 0 0 8px rgba(255, 215, 0, 0.6);
+}
+
+.daily-result__grid {
+  display: inline-block;
+  margin-bottom: 28px;
+}
+
+.daily-result__grid-row {
+  display: flex;
+  justify-content: center;
+}
+
+.daily-result__grid-cell {
+  font-size: 1.6rem;
+  width: 2.2rem;
+  height: 2.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.daily-result__buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+}
+
+.daily-result__btn {
+  font-family: 'Press Start 2P', 'Courier New', monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.15em;
+  padding: 16px 28px;
+  border-radius: 4px;
+  cursor: pointer;
+  min-width: 200px;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.daily-result__btn--share {
+  background: transparent;
+  color: #FFD700;
+  border: 2px solid #FFD700;
+}
+
+.daily-result__btn--share:hover,
+.daily-result__btn--share:focus-visible {
+  background: rgba(255, 215, 0, 0.1);
+  box-shadow: 0 0 20px rgba(255, 215, 0, 0.4);
+  outline: none;
+}
+
+.daily-result__btn--classic {
+  background: transparent;
+  color: #888;
+  border: 2px solid #888;
+}
+
+.daily-result__btn--classic:hover,
+.daily-result__btn--classic:focus-visible {
+  background: rgba(136, 136, 136, 0.1);
+  box-shadow: 0 0 20px rgba(136, 136, 136, 0.3);
+  outline: none;
+}
+
+/* Update titles to use Press Start 2P */
+.mode-selector__title,
+.game-over__title {
+  font-family: 'Press Start 2P', 'Courier New', monospace;
+}
+
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .mode-btn,
-  .game-over__btn {
+  .game-over__btn,
+  .daily-result__btn {
     transition: none;
+    animation: none;
   }
 }
