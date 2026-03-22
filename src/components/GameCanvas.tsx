@@ -19,6 +19,12 @@ export function GameCanvas({ mode, onGameEnd, onEngineReady }: GameCanvasProps) 
 
     const engine = new GameEngine(canvas)
     engineRef.current = engine
+
+    // Wire game-over callback into engine
+    if (onGameEnd) {
+      engine.onGameEnd = onGameEnd
+    }
+
     engine.startGame(mode)
     engine.start()
     onEngineReady?.(engine)

@@ -1,7 +1,8 @@
 import type { Enemy, Vec2 } from './types.ts'
-import { EnemyType } from './types.ts'
+import { EnemyType, DiveState } from './types.ts'
 import {
   CANVAS_W,
+  CANVAS_H,
   FORMATION_COLS,
   FORMATION_ROWS,
   FORMATION_CELL_W,
@@ -12,6 +13,9 @@ import {
   BEE_SIZE,
   BUTTERFLY_SIZE,
   BOSS_SIZE,
+  DIVE_FRAMES,
+  PEEL_FRAMES,
+  RETURN_FRAMES,
 } from './constants.ts'
 
 /**
@@ -72,6 +76,51 @@ function getEntryPath(row: number, col: number): [Vec2, Vec2, Vec2, Vec2] {
 }
 
 /**
+ * Build the dive bezier path from (startX, startY) toward (targetX, targetY).
+ * Arc dips below targetY then flies off the bottom of screen.
+ */
+export function getDivePath(
+  startX: number,
+  startY: number,
+  targetX: number,
+  targetY: number,
+): [Vec2, Vec2, Vec2, Vec2] {
+  const p0: Vec2 = { x: startX, y: startY }
+  // Control 1: sweep sideways toward target
+  const p1: Vec2 = {
+    x: (startX + targetX) / 2,
+    y: startY + (targetY - startY) * 0.3,
+  }
+  // Control 2: past target and below
+  const p2: Vec2 = {
+    x: targetX,
+    y: targetY + 60,
+  }
+  // End: fly off bottom of screen
+  const p3: Vec2 = { x: targetX + (targetX - startX) * 0.2, y: CANVAS_H + 80 }
+  return [p0, p1, p2, p3]
+}
+
+/**
+ * Build return path from (startX, startY) looping back to the formation slot.
+ */
+export function getReturnPath(
+  startX: number,
+  startY: number,
+  slotX: number,
+  slotY: number,
+  goLeft: boolean,
+): [Vec2, Vec2, Vec2, Vec2] {
+  const p0: Vec2 = { x: startX, y: startY }
+  // Loop up and to the side, then come back into formation from above
+  const loopX = goLeft ? -100 : CANVAS_W + 100
+  const p1: Vec2 = { x: loopX, y: CANVAS_H * 0.6 }
+  const p2: Vec2 = { x: loopX, y: -80 }
+  const p3: Vec2 = { x: slotX, y: slotY }
+  return [p0, p1, p2, p3]
+}
+
+/**
  * Build the initial enemy roster for wave 1.
  * Row layout (top to bottom): row 0 = BOSS (1 row), rows 1-2 = BUTTERFLY, rows 3-4 = BEE
  */
@@ -103,6 +152,14 @@ export function createEnemies(): Enemy[] {
         entryComplete: false,
         pathT: 0,
         entryDelay: entryIdx * ENTRY_STAGGER_FRAMES,
+        diveState: DiveState.FORMATION,
+        diveT: 0,
+        diveTargetX: 0,
+        diveTargetY: 0,
+        diveStartX: 0,
+        diveStartY: 0,
+        tractorBeamUsed: false,
+        hasCaptive: false,
       })
       entryIdx++
     }
@@ -139,6 +196,97 @@ export function updateEnemyEntry(enemy: Enemy, frameCount: number): boolean {
 }
 
 /**
+ * Start a dive-bomb run for an enemy.
+ * Records current position and player position at dive start.
+ */
+export function startDive(
+  enemy: Enemy,
+  playerX: number,
+  playerY: number,
+  formationOffsetX: number,
+): void {
+  enemy.diveState = DiveState.PEELING
+  enemy.diveT = 0
+  // Capture world position at dive start
+  enemy.diveStartX = enemy.x + (enemy.entryComplete ? formationOffsetX : 0)
+  enemy.diveStartY = enemy.y
+  enemy.diveTargetX = playerX
+  enemy.diveTargetY = playerY
+}
+
+/**
+ * Advance an enemy through its dive-bomb state machine.
+ * Returns true when the enemy has returned to formation.
+ */
+export function updateEnemyDive(
+  enemy: Enemy,
+): boolean {
+  if (enemy.diveState === DiveState.FORMATION) return false
+
+  if (enemy.diveState === DiveState.PEELING) {
+    enemy.diveT += 1 / PEEL_FRAMES
+    if (enemy.diveT >= 1) {
+      enemy.diveT = 0
+      enemy.diveState = DiveState.DIVING
+    }
+    // During peel: move slightly above current position and to the side
+    const peel = enemy.diveT
+    const side = enemy.col < FORMATION_COLS / 2 ? -1 : 1
+    enemy.x = enemy.diveStartX + side * peel * 40
+    enemy.y = enemy.diveStartY - peel * 30
+    return false
+  }
+
+  if (enemy.diveState === DiveState.DIVING) {
+    enemy.diveT += 1 / DIVE_FRAMES
+    const [p0, p1, p2, p3] = getDivePath(
+      enemy.diveStartX,
+      enemy.diveStartY - 30,
+      enemy.diveTargetX,
+      enemy.diveTargetY,
+    )
+    const pos = cubicBezier(p0, p1, p2, p3, Math.min(1, enemy.diveT))
+    enemy.x = pos.x
+    enemy.y = pos.y
+    if (enemy.diveT >= 1) {
+      // Start return path from current position
+      enemy.diveT = 0
+      enemy.diveState = DiveState.RETURNING
+      enemy.diveStartX = enemy.x
+      enemy.diveStartY = enemy.y
+    }
+    return false
+  }
+
+  if (enemy.diveState === DiveState.RETURNING) {
+    enemy.diveT += 1 / RETURN_FRAMES
+    const slot = getFormationSlotPos(enemy.row, enemy.col)
+    const goLeft = enemy.col >= FORMATION_COLS / 2
+    const [p0, p1, p2, p3] = getReturnPath(
+      enemy.diveStartX,
+      enemy.diveStartY,
+      slot.x,
+      slot.y,
+      goLeft,
+    )
+    const pos = cubicBezier(p0, p1, p2, p3, Math.min(1, enemy.diveT))
+    enemy.x = pos.x
+    enemy.y = pos.y
+    if (enemy.diveT >= 1) {
+      // Snap to formation
+      enemy.x = slot.x
+      enemy.y = slot.y
+      enemy.diveState = DiveState.FORMATION
+      enemy.diveT = 0
+      return true
+    }
+    return false
+  }
+
+  return false
+}
+
+/**
  * Draw a single enemy to the canvas.
  */
 export function drawEnemy(
@@ -148,8 +296,16 @@ export function drawEnemy(
 ): void {
   if (!enemy.alive) return
 
-  const x = Math.floor(enemy.entryComplete ? enemy.x + formationOffsetX : enemy.x)
-  const y = Math.floor(enemy.y)
+  let x: number
+  let y: number
+  if (enemy.diveState !== DiveState.FORMATION) {
+    // Diving enemies move in world space — no formation offset applied
+    x = Math.floor(enemy.x)
+    y = Math.floor(enemy.y)
+  } else {
+    x = Math.floor(enemy.entryComplete ? enemy.x + formationOffsetX : enemy.x)
+    y = Math.floor(enemy.y)
+  }
 
   switch (enemy.type) {
     case EnemyType.BEE:
@@ -159,7 +315,7 @@ export function drawEnemy(
       drawButterfly(ctx, x, y)
       break
     case EnemyType.BOSS:
-      drawBoss(ctx, x, y)
+      drawBoss(ctx, x, y, enemy.hasCaptive)
       break
   }
 }
@@ -193,7 +349,12 @@ function drawButterfly(ctx: CanvasRenderingContext2D, x: number, y: number): voi
   ctx.fillRect(x - 3, y - s / 2 - 2, 6, s + 4)
 }
 
-function drawBoss(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+function drawBoss(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  hasCaptive: boolean,
+): void {
   const s = BOSS_SIZE
   // Outer amber diamond
   ctx.fillStyle = '#FFBF00'
@@ -217,6 +378,20 @@ function drawBoss(ctx: CanvasRenderingContext2D, x: number, y: number): void {
   // Center accent
   ctx.fillStyle = '#FF4500'
   ctx.fillRect(x - 3, y - 3, 6, 6)
+
+  // Draw captive ship below the boss
+  if (hasCaptive) {
+    drawCaptiveShip(ctx, x, y + s + 14)
+  }
+}
+
+function drawCaptiveShip(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.fillStyle = '#00FFFF'
+  // Simple mini ship silhouette
+  ctx.fillRect(x - 3, y - 8, 6, 14)
+  ctx.fillRect(x - 10, y, 20, 6)
+  ctx.fillRect(x - 10, y - 4, 6, 6)
+  ctx.fillRect(x + 4, y - 4, 6, 6)
 }
 
 /**
@@ -231,4 +406,12 @@ export function getEnemyRadius(type: EnemyType): number {
     case EnemyType.BOSS:
       return BOSS_SIZE
   }
+}
+
+/**
+ * Get the world X of an enemy (accounting for formation drift and dive state).
+ */
+export function getEnemyWorldX(enemy: Enemy, formationOffsetX: number): number {
+  if (enemy.diveState !== DiveState.FORMATION) return enemy.x
+  return enemy.entryComplete ? enemy.x + formationOffsetX : enemy.x
 }

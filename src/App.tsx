@@ -10,6 +10,7 @@ function App() {
   const [screen, setScreen] = useState<GameScreen>(GameScreen.MODE_SELECT)
   const [mode, setMode] = useState<GameMode | null>(null)
   const [score, setScore] = useState(0)
+  const [highScore, setHighScore] = useState(0)
   const [lives, setLives] = useState(3)
   const [wave, setWave] = useState(1)
 
@@ -43,10 +44,32 @@ function App() {
   const handleGameEnd = useCallback((finalScore: number) => {
     if (hudIntervalRef.current) clearInterval(hudIntervalRef.current)
     setScore(finalScore)
+    // Read high score from engine state
+    const eng = engineRef.current
+    if (eng) {
+      setHighScore(eng.state.highScore)
+    }
     setScreen(GameScreen.GAME_OVER)
   }, [])
 
-  const handleRestart = useCallback(() => {
+  const handlePlayAgain = useCallback(() => {
+    // Restart with same mode
+    const currentMode = mode
+    setScreen(GameScreen.MODE_SELECT)
+    setMode(null)
+    // Brief reset then re-select same mode
+    if (currentMode !== null) {
+      setTimeout(() => {
+        setMode(currentMode)
+        setScreen(GameScreen.PLAYING)
+        setScore(0)
+        setLives(3)
+        setWave(1)
+      }, 0)
+    }
+  }, [mode])
+
+  const handleMainMenu = useCallback(() => {
     setScreen(GameScreen.MODE_SELECT)
     setMode(null)
   }, [])
@@ -71,9 +94,17 @@ function App() {
           <div className="game-over__inner">
             <h1 className="game-over__title">GAME OVER</h1>
             <p className="game-over__score">SCORE: {String(score).padStart(6, '0')}</p>
-            <button className="game-over__btn" onClick={handleRestart}>
-              PLAY AGAIN
-            </button>
+            <p className="game-over__high-score">
+              BEST: {String(highScore).padStart(6, '0')}
+            </p>
+            <div className="game-over__buttons">
+              <button className="game-over__btn" onClick={handlePlayAgain}>
+                PLAY AGAIN
+              </button>
+              <button className="game-over__btn game-over__btn--secondary" onClick={handleMainMenu}>
+                MAIN MENU
+              </button>
+            </div>
           </div>
         </div>
       )}

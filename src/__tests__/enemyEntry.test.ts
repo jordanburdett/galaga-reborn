@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { updateEnemyEntry, getEnemyRadius, getFormationSlotPos } from '../game/enemies.ts'
-import { EnemyType } from '../game/types.ts'
+import { EnemyType, DiveState } from '../game/types.ts'
 import type { Enemy } from '../game/types.ts'
 import {
   BEE_SIZE,
@@ -21,6 +21,14 @@ function makeEnemy(overrides: Partial<Enemy> = {}): Enemy {
     entryComplete: false,
     pathT: 0,
     entryDelay: 0,
+    diveState: DiveState.FORMATION,
+    diveT: 0,
+    diveTargetX: 0,
+    diveTargetY: 0,
+    diveStartX: 0,
+    diveStartY: 0,
+    tractorBeamUsed: false,
+    hasCaptive: false,
     ...overrides,
   }
 }

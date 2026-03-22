@@ -204,7 +204,22 @@
   font-size: clamp(1rem, 4vw, 1.4rem);
   color: #FFD700;
   letter-spacing: 0.1em;
+  margin: 0 0 8px;
+}
+
+.game-over__high-score {
+  font-family: 'Courier New', Courier, monospace;
+  font-size: clamp(0.8rem, 3vw, 1.1rem);
+  color: #FF8800;
+  letter-spacing: 0.1em;
   margin: 0 0 40px;
+}
+
+.game-over__buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
 }
 
 .game-over__btn {
@@ -218,6 +233,7 @@
   padding: 14px 32px;
   cursor: pointer;
   transition: background 0.15s ease, box-shadow 0.15s ease;
+  min-width: 200px;
 }
 
 .game-over__btn:hover,
@@ -225,6 +241,17 @@
   background: rgba(0, 255, 255, 0.1);
   box-shadow: 0 0 20px rgba(0, 255, 255, 0.4);
   outline: none;
+}
+
+.game-over__btn--secondary {
+  color: #888;
+  border-color: #888;
+}
+
+.game-over__btn--secondary:hover,
+.game-over__btn--secondary:focus-visible {
+  background: rgba(136, 136, 136, 0.1);
+  box-shadow: 0 0 20px rgba(136, 136, 136, 0.4);
 }
 
 /* Reduced motion */
